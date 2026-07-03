@@ -310,12 +310,20 @@ export const EditorInterface: React.FC = () => {
 
   // ── Mobile detection ───────────────────────────────────────────
   const [isMobile, setIsMobile] = useState(false);
+  const [mobileForceReady, setMobileForceReady] = useState(false);
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth < 768);
     check();
     window.addEventListener("resize", check);
     return () => window.removeEventListener("resize", check);
   }, []);
+
+  // Mobile: engine init 5 sn'yi geçerse arayüzü yine de göster
+  useEffect(() => {
+    if (!isMobile) return;
+    const id = setTimeout(() => setMobileForceReady(true), 5000);
+    return () => clearTimeout(id);
+  }, [isMobile]);
 
   // ── Layout state (resizable columns and timeline band) ──────────
   const rootRef = useRef<HTMLDivElement>(null);
@@ -399,7 +407,13 @@ export const EditorInterface: React.FC = () => {
     r.style.setProperty("--tl-height", `${tlVh}vh`);
   }, [mediaWidth, inspectorWidth, timelineVh, timelineMaximized]);
 
-  if (initializing || !initialized) {
+  // ── Loading guard ─────────────────────────────────────────────
+  // Mobilde engine init 5sn'yi geçerse arayüzü yine de göster (WebGL başarısız olabilir)
+  const showLoading = isMobile
+    ? !mobileForceReady && (initializing || !initialized)
+    : initializing || !initialized;
+
+  if (showLoading) {
     return (
       <div className="w-full h-full bg-bg flex items-center justify-center">
         <div className="text-center">

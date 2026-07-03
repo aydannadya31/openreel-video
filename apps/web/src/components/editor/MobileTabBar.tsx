@@ -21,7 +21,7 @@ export const MobileTabBar: React.FC = () => {
   const language = useUIStore((s) => s.language);
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 bg-bg-1 border-t border-border flex items-center justify-around safe-area-bottom">
+    <nav className="w-full shrink-0 bg-bg-1 border-t border-border flex items-center justify-around safe-area-bottom" style={{ height: "52px" }}>
       {TABS.map((tab) => {
         const active = mobileTab === tab.id;
         return (
