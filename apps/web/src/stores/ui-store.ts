@@ -58,8 +58,11 @@ export interface KeyboardShortcuts {
   zoomFit: string;
 }
 
+export type MobileTab = "media" | "preview" | "inspector" | "timeline";
+
 export interface UIState {
   language: Language;
+  mobileTab: MobileTab;
   selectedItems: SelectionItem[];
   lastSelectedItem: SelectionItem | null;
   effectApplicationClipId: string | null;
@@ -137,6 +140,7 @@ export interface UIState {
   toggleKeyframeEditor: () => void;
   setInspectorActiveTab: (tabId: string) => void;
   setLanguage: (language: Language) => void;
+  setMobileTab: (tab: MobileTab) => void;
   exportState: {
     isExporting: boolean;
     progress: number;
@@ -201,6 +205,7 @@ export const useUIStore = create<UIState>()(
     persist(
       (set, get) => ({
         language: "en",
+        mobileTab: "preview" as MobileTab,
         selectedItems: [],
         lastSelectedItem: null,
         effectApplicationClipId: null,
@@ -565,6 +570,10 @@ export const useUIStore = create<UIState>()(
 
         setLanguage: (language: Language) => {
           set({ language });
+        },
+
+        setMobileTab: (tab: MobileTab) => {
+          set({ mobileTab: tab });
         },
 
         setShowWelcomeScreen: (show: boolean) => {

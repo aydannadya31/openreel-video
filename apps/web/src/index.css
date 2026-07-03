@@ -201,7 +201,7 @@
 
 /* ---------- Mobile responsive overrides ---------- */
 @media (max-width: 767px) {
-  /* Editor main wrapper: allow horizontal scroll for the grid */
+  /* Editor main wrapper: allow horizontal scroll for the grid (desktop mode) */
   [data-editor-root] {
     overflow-x: auto !important;
     overflow-y: visible !important;
@@ -210,8 +210,7 @@
 
   /* Editor toolbar: compact layout */
   .editor-toolbar {
-    grid-template-columns: auto 1fr !important;
-    gap: 0.5rem !important;
+    gap: 0.25rem !important;
     padding-left: 0.5rem !important;
     padding-right: 0.5rem !important;
     overflow-x: auto;
@@ -219,12 +218,12 @@
   }
 
   .editor-toolbar-right {
-    gap: 0.25rem !important;
+    gap: 0.15rem !important;
   }
 
   /* Editor inner grid: allow horizontal scroll, set min-width */
   [data-editor-grid] {
-    min-width: 828px; /* media(460) + 2×resize(8) + inspector(360) minimum */
+    min-width: 828px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }
@@ -233,6 +232,21 @@
   [data-editor-timeline] {
     min-width: 828px;
   }
+
+  /* Mobile tab bar: add padding for notched phones */
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Adjust editor toolbar for mobile */
+  .editor-toolbar .h-topbar {
+    grid-template-columns: auto 1fr !important;
+  }
+}
+
+/* ─── Mobile tab bar ────────────────────────────── */
+.safe-area-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 /* ---------- helper utility classes (small, layout-only) ---------- */

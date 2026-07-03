@@ -30,6 +30,10 @@ export type TranslationKey =
   | "editor.loading.effectsBridge"
   | "editor.loading.transitionBridge"
   | "editor.loading.error"
+  | "editor.mobile.media"
+  | "editor.mobile.preview"
+  | "editor.mobile.inspector"
+  | "editor.mobile.timeline"
   // ── Toolbar ──
   | "toolbar.backToHome"
   | "toolbar.autoSaved"
@@ -123,6 +127,10 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
     "editor.loading.effectsBridge": "Initializing effects bridge…",
     "editor.loading.transitionBridge": "Initializing transition bridge…",
     "editor.loading.error": "Error",
+    "editor.mobile.media": "Media",
+    "editor.mobile.preview": "Preview",
+    "editor.mobile.inspector": "Inspector",
+    "editor.mobile.timeline": "Timeline",
     // ── Toolbar ──
     "toolbar.backToHome": "Back to home",
     "toolbar.autoSaved": "Auto saved:",
@@ -215,6 +223,10 @@ const translations: Record<Language, Record<TranslationKey, string>> = {
     "editor.loading.effectsBridge": "Efekt köprüsü başlatılıyor…",
     "editor.loading.transitionBridge": "Geçiş köprüsü başlatılıyor…",
     "editor.loading.error": "Hata",
+    "editor.mobile.media": "Medya",
+    "editor.mobile.preview": "Ön İzleme",
+    "editor.mobile.inspector": "Denetçi",
+    "editor.mobile.timeline": "Zaman Çizelgesi",
     // ── Toolbar ──
     "toolbar.backToHome": "Ana sayfaya dön",
     "toolbar.autoSaved": "Otomatik kaydedildi:",

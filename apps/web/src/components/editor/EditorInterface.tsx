@@ -8,6 +8,7 @@ import { Timeline } from "./Timeline";
 import { KeyframeEditorPanel } from "./KeyframeEditorPanel";
 import { AudioMixer } from "../audio-mixer";
 import { KeyboardShortcutsOverlay } from "./KeyboardShortcutsOverlay";
+import { MobileTabBar } from "./MobileTabBar";
 import { PanelErrorBoundary } from "../ErrorBoundary";
 import { SpotlightTour, MoGraphTour } from "./tour";
 import { useProjectStore } from "../../stores/project-store";
@@ -307,6 +308,15 @@ export const EditorInterface: React.FC = () => {
     [],
   );
 
+  // ── Mobile detection ───────────────────────────────────────────
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 768);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
   // ── Layout state (resizable columns and timeline band) ──────────
   const rootRef = useRef<HTMLDivElement>(null);
   const resizeRef = useRef<ResizeTarget | null>(null);
@@ -418,6 +428,58 @@ export const EditorInterface: React.FC = () => {
       "'media mh stage ih inspector' 'th th th th th' 'timeline timeline timeline timeline timeline'",
   };
 
+  const activeMobileTab = useUIStore((s) => s.mobileTab);
+
+  const renderMobilePanel = () => {
+    switch (activeMobileTab) {
+      case "media":
+        return (
+          <div className="h-full">
+            <PanelErrorBoundary name="Media">
+              <AssetsPanel />
+            </PanelErrorBoundary>
+          </div>
+        );
+      case "inspector":
+        return (
+          <div className="h-full">
+            <PanelErrorBoundary name="Inspector">
+              <InspectorPanel />
+            </PanelErrorBoundary>
+          </div>
+        );
+      case "timeline":
+        return (
+          <div className="h-full flex flex-col">
+            {panels.audioMixer?.visible && (
+              <div className="shrink-0 border-b border-border">
+                <PanelErrorBoundary name="Audio Mixer">
+                  <AudioMixer
+                    visible
+                    onClose={() => setPanelVisible("audioMixer", false)}
+                  />
+                </PanelErrorBoundary>
+              </div>
+            )}
+            <div className="flex-1 min-h-0">
+              <PanelErrorBoundary name="Timeline">
+                <Timeline />
+              </PanelErrorBoundary>
+            </div>
+          </div>
+        );
+      case "preview":
+      default:
+        return (
+          <div className="h-full">
+            <PanelErrorBoundary name="Stage">
+              <Preview />
+            </PanelErrorBoundary>
+          </div>
+        );
+    }
+  };
+
   return (
     <div
       ref={rootRef}
@@ -426,107 +488,118 @@ export const EditorInterface: React.FC = () => {
     >
       <Toolbar />
 
-      <div
-        data-editor-grid
-        className="flex-1 min-h-0 grid gap-px bg-border"
-        style={gridStyle}
-      >
-        <div
-          className="bg-bg-1 min-w-0 min-h-0 overflow-hidden"
-          style={{ gridArea: "media" }}
-        >
-          <PanelErrorBoundary name="Media">
-            <AssetsPanel />
-          </PanelErrorBoundary>
-        </div>
-
-        <div
-          className="bg-border hover:bg-accent/50 cursor-col-resize transition-colors"
-          style={{ gridArea: "mh" }}
-          onMouseDown={beginResize("media")}
-        />
-
-        <div
-          className="bg-stage-bg min-w-0 min-h-0 overflow-hidden"
-          style={{ gridArea: "stage" }}
-        >
-          <PanelErrorBoundary name="Stage">
-            <Preview />
-          </PanelErrorBoundary>
-        </div>
-
-        <div
-          className="bg-border hover:bg-accent/50 cursor-col-resize transition-colors"
-          style={{ gridArea: "ih" }}
-          onMouseDown={beginResize("inspector")}
-        />
-
-        <div
-          className="bg-bg-1 min-w-0 min-h-0 overflow-hidden"
-          style={{ gridArea: "inspector" }}
-        >
-          <PanelErrorBoundary name="Inspector">
-            <InspectorPanel />
-          </PanelErrorBoundary>
-        </div>
-
-        <div
-          className="bg-border hover:bg-accent/50 cursor-row-resize transition-colors"
-          style={{ gridArea: "th" }}
-          onMouseDown={beginResize("timeline")}
-        />
-
-        <div
-          data-editor-timeline
-          className="bg-tl-bg min-w-0 min-h-0 overflow-hidden flex flex-col"
-          style={{ gridArea: "timeline" }}
-        >
-          {panels.audioMixer?.visible && (
-            <div className="shrink-0 border-b border-border">
-              <PanelErrorBoundary name="Audio Mixer">
-                <AudioMixer
-                  visible
-                  onClose={() => setPanelVisible("audioMixer", false)}
-                />
-              </PanelErrorBoundary>
-            </div>
-          )}
-
-          <div className="flex-1 min-h-0 flex">
-            <div className="flex-1 min-w-0 min-h-0">
-              <PanelErrorBoundary name="Timeline">
-                <Timeline />
-              </PanelErrorBoundary>
-            </div>
-
-            {keyframeEditorOpen && (
-              <div className="shrink-0 min-w-0 border-l border-border">
-                <PanelErrorBoundary name="Keyframe Editor">
-                  <KeyframeEditorPanel
-                    clip={selectedClip}
-                    onClose={() => setKeyframeEditorOpen(false)}
-                    onUpdateKeyframe={handleUpdateKeyframe}
-                    onDeleteKeyframe={handleDeleteKeyframe}
-                    onCopyKeyframes={handleCopyKeyframes}
-                    onPasteKeyframes={handlePasteKeyframes}
-                    selectedKeyframeIds={selectedKeyframeIds}
-                    onSelectKeyframe={handleSelectKeyframe}
-                    copiedKeyframes={copiedKeyframes}
-                  />
-                </PanelErrorBoundary>
-              </div>
-            )}
+      {isMobile ? (
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            {renderMobilePanel()}
           </div>
+          <MobileTabBar />
         </div>
-      </div>
+      ) : (
+        <>
+          <div
+            data-editor-grid
+            className="flex-1 min-h-0 grid gap-px bg-border"
+            style={gridStyle}
+          >
+            <div
+              className="bg-bg-1 min-w-0 min-h-0 overflow-hidden"
+              style={{ gridArea: "media" }}
+            >
+              <PanelErrorBoundary name="Media">
+                <AssetsPanel />
+              </PanelErrorBoundary>
+            </div>
 
-      <KeyboardShortcutsOverlay
-        isOpen={showShortcutsOverlay}
-        onClose={() => setShowShortcutsOverlay(false)}
-      />
+            <div
+              className="bg-border hover:bg-accent/50 cursor-col-resize transition-colors"
+              style={{ gridArea: "mh" }}
+              onMouseDown={beginResize("media")}
+            />
 
-      <SpotlightTour />
-      <MoGraphTour />
+            <div
+              className="bg-stage-bg min-w-0 min-h-0 overflow-hidden"
+              style={{ gridArea: "stage" }}
+            >
+              <PanelErrorBoundary name="Stage">
+                <Preview />
+              </PanelErrorBoundary>
+            </div>
+
+            <div
+              className="bg-border hover:bg-accent/50 cursor-col-resize transition-colors"
+              style={{ gridArea: "ih" }}
+              onMouseDown={beginResize("inspector")}
+            />
+
+            <div
+              className="bg-bg-1 min-w-0 min-h-0 overflow-hidden"
+              style={{ gridArea: "inspector" }}
+            >
+              <PanelErrorBoundary name="Inspector">
+                <InspectorPanel />
+              </PanelErrorBoundary>
+            </div>
+
+            <div
+              className="bg-border hover:bg-accent/50 cursor-row-resize transition-colors"
+              style={{ gridArea: "th" }}
+              onMouseDown={beginResize("timeline")}
+            />
+
+            <div
+              data-editor-timeline
+              className="bg-tl-bg min-w-0 min-h-0 overflow-hidden flex flex-col"
+              style={{ gridArea: "timeline" }}
+            >
+              {panels.audioMixer?.visible && (
+                <div className="shrink-0 border-b border-border">
+                  <PanelErrorBoundary name="Audio Mixer">
+                    <AudioMixer
+                      visible
+                      onClose={() => setPanelVisible("audioMixer", false)}
+                    />
+                  </PanelErrorBoundary>
+                </div>
+              )}
+
+              <div className="flex-1 min-h-0 flex">
+                <div className="flex-1 min-w-0 min-h-0">
+                  <PanelErrorBoundary name="Timeline">
+                    <Timeline />
+                  </PanelErrorBoundary>
+                </div>
+
+                {keyframeEditorOpen && (
+                  <div className="shrink-0 min-w-0 border-l border-border">
+                    <PanelErrorBoundary name="Keyframe Editor">
+                      <KeyframeEditorPanel
+                        clip={selectedClip}
+                        onClose={() => setKeyframeEditorOpen(false)}
+                        onUpdateKeyframe={handleUpdateKeyframe}
+                        onDeleteKeyframe={handleDeleteKeyframe}
+                        onCopyKeyframes={handleCopyKeyframes}
+                        onPasteKeyframes={handlePasteKeyframes}
+                        selectedKeyframeIds={selectedKeyframeIds}
+                        onSelectKeyframe={handleSelectKeyframe}
+                        copiedKeyframes={copiedKeyframes}
+                      />
+                    </PanelErrorBoundary>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <KeyboardShortcutsOverlay
+            isOpen={showShortcutsOverlay}
+            onClose={() => setShowShortcutsOverlay(false)}
+          />
+
+          <SpotlightTour />
+          <MoGraphTour />
+        </>
+      )}
     </div>
   );
 };
