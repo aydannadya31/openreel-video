@@ -407,6 +407,8 @@ export const EditorInterface: React.FC = () => {
     r.style.setProperty("--tl-height", `${tlVh}vh`);
   }, [mediaWidth, inspectorWidth, timelineVh, timelineMaximized]);
 
+  const activeMobileTab = useUIStore((s) => s.mobileTab);
+
   // ── Loading guard ─────────────────────────────────────────────
   // Mobilde engine init 5sn'yi geçerse arayüzü yine de göster (WebGL başarısız olabilir)
   const showLoading = isMobile
@@ -441,8 +443,6 @@ export const EditorInterface: React.FC = () => {
     gridTemplateAreas:
       "'media mh stage ih inspector' 'th th th th th' 'timeline timeline timeline timeline timeline'",
   };
-
-  const activeMobileTab = useUIStore((s) => s.mobileTab);
 
   const renderMobilePanel = () => {
     switch (activeMobileTab) {
