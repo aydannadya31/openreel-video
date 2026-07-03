@@ -631,7 +631,7 @@ export const Toolbar: React.FC = () => {
   ];
 
   return (
-    <header className="h-topbar grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-3 bg-bg border-b border-border shrink-0 z-30 relative">
+    <header className="editor-toolbar h-topbar grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 px-3 bg-bg border-b border-border shrink-0 z-30 relative">
       {/* ─── Left: window dots + autosave ─────────────────────── */}
       <div className="flex items-center gap-2">
         <button
@@ -674,7 +674,7 @@ export const Toolbar: React.FC = () => {
       </div>
 
       {/* ─── Right: undo/redo, history, comments, pro, export ── */}
-      <div className="flex items-center justify-end gap-1.5">
+      <div className="editor-toolbar-right flex items-center justify-end gap-1.5">
         {/* Quick search (preserved from existing flow) */}
         <Tooltip>
           <TooltipTrigger asChild>

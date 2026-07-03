@@ -421,11 +421,13 @@ export const EditorInterface: React.FC = () => {
   return (
     <div
       ref={rootRef}
+      data-editor-root
       className="w-full h-full bg-bg text-fg overflow-hidden font-sans select-none relative z-20 flex flex-col"
     >
       <Toolbar />
 
       <div
+        data-editor-grid
         className="flex-1 min-h-0 grid gap-px bg-border"
         style={gridStyle}
       >
@@ -475,6 +477,7 @@ export const EditorInterface: React.FC = () => {
         />
 
         <div
+          data-editor-timeline
           className="bg-tl-bg min-w-0 min-h-0 overflow-hidden flex flex-col"
           style={{ gridArea: "timeline" }}
         >

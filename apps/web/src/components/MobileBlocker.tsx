@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Monitor } from "lucide-react";
+import { Monitor, X } from "lucide-react";
 
 export function MobileBlocker() {
   const [isMobile, setIsMobile] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -19,49 +20,32 @@ export function MobileBlocker() {
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  if (!isMobile) return null;
+  // Show nothing on desktop, or if the banner was dismissed
+  if (!isMobile || dismissed) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-background flex items-center justify-center p-6">
-      <div className="max-w-md text-center space-y-8">
-        <div className="flex justify-center">
-          <div className="bg-background-secondary border-2 border-primary/30 rounded-2xl p-8 shadow-glow-lg">
-            <Monitor className="w-20 h-20 text-primary" strokeWidth={1.5} />
+    <div className="fixed top-0 left-0 right-0 z-[9999] bg-background-secondary/95 backdrop-blur-sm border-b border-border shadow-lg">
+      <div className="flex items-center justify-between gap-3 px-4 py-3 max-w-screen-xl mx-auto">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="shrink-0 bg-primary/10 rounded-lg p-2">
+            <Monitor className="w-5 h-5 text-primary" strokeWidth={1.5} />
           </div>
-        </div>
-
-        <div className="space-y-3">
-          <h1 className="text-5xl font-bold text-text-primary tracking-tight">
-            OpenReel
-          </h1>
-          <div className="flex items-center justify-center gap-2">
-            <div className="h-px w-8 bg-primary/50" />
-            <p className="text-lg text-text-secondary font-medium">
-              Desktop Only
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-text-primary">
+              OpenReel is optimized for desktop
             </p>
-            <div className="h-px w-8 bg-primary/50" />
+            <p className="text-xs text-text-muted truncate">
+              Some features may be limited on mobile devices.
+            </p>
           </div>
         </div>
-
-        <div className="space-y-4 bg-background-secondary/50 backdrop-blur-sm rounded-xl p-6 border border-border">
-          <p className="text-base text-text-primary leading-relaxed">
-            OpenReel is a professional video editor that requires a desktop or
-            laptop computer.
-          </p>
-          <p className="text-sm text-text-muted">
-            Please visit this page on your desktop or laptop to start creating
-            amazing videos.
-          </p>
-        </div>
-
-        <div className="pt-2">
-          <a
-            href="https://openreel.video"
-            className="inline-flex items-center gap-2 px-8 py-3 bg-primary hover:bg-primary-hover active:bg-primary-active text-white font-medium rounded-lg transition-all duration-200 shadow-glow hover:shadow-glow-lg transform hover:scale-[1.02] active:scale-[0.98]"
-          >
-            Learn More
-          </a>
-        </div>
+        <button
+          onClick={() => setDismissed(true)}
+          className="shrink-0 p-1.5 rounded-lg hover:bg-background-tertiary text-text-muted hover:text-text-primary transition-colors"
+          aria-label="Dismiss"
+        >
+          <X className="w-4 h-4" />
+        </button>
       </div>
     </div>
   );
