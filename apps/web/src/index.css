@@ -208,17 +208,17 @@
     -webkit-overflow-scrolling: touch;
   }
 
-  /* Editor toolbar: compact layout */
+  /* Editor toolbar: compact layout, wraps to multiple rows */
   .editor-toolbar {
     gap: 0.25rem !important;
     padding-left: 0.5rem !important;
     padding-right: 0.5rem !important;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
   }
 
   .editor-toolbar-right {
     gap: 0.15rem !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   /* Editor inner grid: allow horizontal scroll, set min-width */
