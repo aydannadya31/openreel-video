@@ -747,7 +747,7 @@ export const Timeline: React.FC = () => {
       className="h-full bg-tl-bg flex flex-col min-h-0 relative overflow-hidden"
     >
       {/* ── Timeline toolbar (mockup pattern: compact 30px icons) ── */}
-      <div className="flex items-center px-3 py-1.5 gap-0.5 bg-bg-1 border-b border-border shrink-0 relative z-[100]">
+      <div className="flex items-center px-3 py-1.5 gap-x-0.5 gap-y-1 bg-bg-1 border-b border-border shrink-0 relative z-[100] flex-wrap md:flex-nowrap">
         <TLTool onClick={undo} disabled={!canUndo()} title="Undo (⌘Z)">
           <Undo2 size={14} />
         </TLTool>
@@ -890,13 +890,13 @@ export const Timeline: React.FC = () => {
         {/* Centered timecode (mockup uses left-aligned tc-cur / tc-total in
             the preview controls — timeline shows a compact monospace tc
             in the toolbar centre). */}
-        <div className="mx-auto font-mono text-[11px] tabular-nums">
+        <div className="font-mono text-[11px] tabular-nums md:mx-auto">
           <span className="text-accent font-semibold">
             {formatTimecode(playheadPosition)}
           </span>
         </div>
 
-        <div className="ml-auto flex items-center gap-0.5">
+        <div className="flex items-center gap-0.5 md:ml-auto">
           <TLTool
             onClick={toggleSnap}
             active={snapSettings.enabled}
