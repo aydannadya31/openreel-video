@@ -201,11 +201,9 @@
 
 /* ---------- Mobile responsive overrides ---------- */
 @media (max-width: 767px) {
-  /* Editor main wrapper: allow horizontal scroll for the grid (desktop mode) */
+  /* Editor main wrapper: constrain to viewport so tab bar can be fixed at bottom */
   [data-editor-root] {
-    overflow-x: auto !important;
-    overflow-y: visible !important;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden !important;
   }
 
   /* Editor toolbar: compact layout, wraps to multiple rows */

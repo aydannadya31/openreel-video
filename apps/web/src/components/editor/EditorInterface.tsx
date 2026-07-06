@@ -505,12 +505,16 @@ export const EditorInterface: React.FC = () => {
       <Toolbar />
 
       {isMobile ? (
-        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            {renderMobilePanel()}
+        <>
+          <div className="flex-1 min-h-0 flex flex-col overflow-hidden pb-[52px]">
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              {renderMobilePanel()}
+            </div>
           </div>
-          <MobileTabBar />
-        </div>
+          <div className="fixed bottom-0 left-0 right-0 z-20">
+            <MobileTabBar />
+          </div>
+        </>
       ) : (
         <>
           <div
