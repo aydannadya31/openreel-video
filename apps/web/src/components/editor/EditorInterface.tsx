@@ -415,20 +415,8 @@ export const EditorInterface: React.FC = () => {
     ? !mobileForceReady && (initializing || !initialized)
     : initializing || !initialized;
 
-  if (showLoading) {
-    return (
-      <div className="w-full h-full bg-bg flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-fg-2 text-sm">{t("editor.loading.initializing", language)}</p>
-          <p className="text-fg-muted text-xs mt-2">{initStatus}</p>
-          {initError && (
-            <p className="text-status-error text-xs mt-2">{initError}</p>
-          )}
-        </div>
-      </div>
-    );
-  }
+  // ERKEN RETURN YOK - loading UI overlay olarak render edilir.
+  // Bu sayede tüm hook'lar her render'da aynı sırada çağrılır (React error #310 fix)
 
   // ── Render ───────────────────────────────────────────────────────
   // Grid template uses inline CSS for the resizable columns. The CSS
@@ -500,6 +488,20 @@ export const EditorInterface: React.FC = () => {
       data-editor-root
       className="w-full h-full bg-bg text-fg overflow-hidden font-sans select-none relative z-20 flex flex-col"
     >
+      {/* Loading overlay (showLoading true iken editor'ün üstünü kaplar) */}
+      {showLoading && (
+        <div className="absolute inset-0 z-50 bg-bg flex items-center justify-center">
+          <div className="text-center">
+            <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-fg-2 text-sm">{t("editor.loading.initializing", language)}</p>
+            <p className="text-fg-muted text-xs mt-2">{initStatus}</p>
+            {initError && (
+              <p className="text-status-error text-xs mt-2">{initError}</p>
+            )}
+          </div>
+        </div>
+      )}
+
       <Toolbar />
 
       {isMobile ? (
