@@ -64,6 +64,15 @@ const clamp = (value: number, min: number, max: number): number => {
   return Math.min(Math.max(value, min), max);
 };
 
+/** Unified mouse/touch client position helper */
+const getClientXY = (e: MouseEvent | TouchEvent): { clientX: number; clientY: number } => {
+  if ("touches" in e) {
+    const touch = (e as TouchEvent).touches[0] ?? (e as TouchEvent).changedTouches[0];
+    return { clientX: touch.clientX, clientY: touch.clientY };
+  }
+  return { clientX: (e as MouseEvent).clientX, clientY: (e as MouseEvent).clientY };
+};
+
 /**
  * Auto-save initialization hook
  */
@@ -342,7 +351,7 @@ export const EditorInterface: React.FC = () => {
   }, [inspectorWidth]);
 
   const beginResize = useCallback(
-    (target: ResizeTarget) => (e: React.MouseEvent) => {
+    (target: ResizeTarget) => (e: React.MouseEvent | React.TouchEvent) => {
       e.preventDefault();
       resizeRef.current = target;
       document.body.style.cursor =
@@ -353,16 +362,17 @@ export const EditorInterface: React.FC = () => {
   );
 
   useEffect(() => {
-    const onMove = (e: MouseEvent) => {
+    const onMove = (e: MouseEvent | TouchEvent) => {
       const root = rootRef.current;
       const target = resizeRef.current;
       if (!root || !target) return;
       const rect = root.getBoundingClientRect();
+      const { clientX, clientY } = getClientXY(e);
 
       if (target === "media") {
         const maxByStage = rect.width - inspectorRef.current - MIN_STAGE_W;
         setMediaWidth(
-          clamp(e.clientX - rect.left, MIN_MEDIA_W, Math.min(MAX_MEDIA_W, maxByStage)),
+          clamp(clientX - rect.left, MIN_MEDIA_W, Math.min(MAX_MEDIA_W, maxByStage)),
         );
         return;
       }
@@ -370,7 +380,7 @@ export const EditorInterface: React.FC = () => {
         const maxByStage = rect.width - mediaRef.current - MIN_STAGE_W;
         setInspectorWidth(
           clamp(
-            rect.right - e.clientX,
+            rect.right - clientX,
             MIN_INSPECTOR_W,
             Math.min(MAX_INSPECTOR_W, maxByStage),
           ),
@@ -378,7 +388,7 @@ export const EditorInterface: React.FC = () => {
         return;
       }
       // timeline: vh based on the distance from bottom of the viewport
-      const vh = ((window.innerHeight - e.clientY) / window.innerHeight) * 100;
+      const vh = ((window.innerHeight - clientY) / window.innerHeight) * 100;
       setTimelineVh(clamp(vh, MIN_TIMELINE_VH, MAX_TIMELINE_VH));
     };
 
@@ -390,9 +400,13 @@ export const EditorInterface: React.FC = () => {
 
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onUp);
     return () => {
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onUp);
     };
   }, []);
 
@@ -535,6 +549,7 @@ export const EditorInterface: React.FC = () => {
               className="bg-border hover:bg-accent/50 cursor-col-resize transition-colors"
               style={{ gridArea: "mh" }}
               onMouseDown={beginResize("media")}
+              onTouchStart={beginResize("media")}
             />
 
             <div
@@ -550,6 +565,7 @@ export const EditorInterface: React.FC = () => {
               className="bg-border hover:bg-accent/50 cursor-col-resize transition-colors"
               style={{ gridArea: "ih" }}
               onMouseDown={beginResize("inspector")}
+              onTouchStart={beginResize("inspector")}
             />
 
             <div
@@ -565,6 +581,7 @@ export const EditorInterface: React.FC = () => {
               className="bg-border hover:bg-accent/50 cursor-row-resize transition-colors"
               style={{ gridArea: "th" }}
               onMouseDown={beginResize("timeline")}
+              onTouchStart={beginResize("timeline")}
             />
 
             <div

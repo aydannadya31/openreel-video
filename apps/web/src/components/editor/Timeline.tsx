@@ -388,16 +388,19 @@ export const Timeline: React.FC = () => {
   }, [clearSelection]);
 
   const handleBoxSelectionStart = useCallback(
-    (e: React.MouseEvent) => {
-      if (e.button !== 0) return;
+    (e: React.MouseEvent | React.TouchEvent) => {
+      if ("button" in e && e.button !== 0) return;
       if ((e.target as HTMLElement).closest(".clip-component")) return;
 
       const rect = tracksRef.current?.getBoundingClientRect();
       if (!rect) return;
 
+      const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+      const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+
       // Convert viewport coordinates to timeline coordinates by accounting for scroll position
-      const x = e.clientX - rect.left + scrollX;
-      const y = e.clientY - rect.top + scrollY;
+      const x = clientX - rect.left + scrollX;
+      const y = clientY - rect.top + scrollY;
 
       setIsBoxSelecting(true);
       setSelectionBox({
@@ -411,14 +414,17 @@ export const Timeline: React.FC = () => {
   );
 
   const handleBoxSelectionMove = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.MouseEvent | React.TouchEvent) => {
       if (!isBoxSelecting || !selectionBox) return;
 
       const rect = tracksRef.current?.getBoundingClientRect();
       if (!rect) return;
 
-      const x = e.clientX - rect.left + scrollX;
-      const y = e.clientY - rect.top + scrollY;
+      const clientX = "touches" in e ? e.touches[0].clientX : e.clientX;
+      const clientY = "touches" in e ? e.touches[0].clientY : e.clientY;
+
+      const x = clientX - rect.left + scrollX;
+      const y = clientY - rect.top + scrollY;
 
       setSelectionBox({
         ...selectionBox,
@@ -496,9 +502,13 @@ export const Timeline: React.FC = () => {
   useEffect(() => {
     if (!isBoxSelecting) return;
 
-    const handleMouseUp = () => handleBoxSelectionEnd();
-    document.addEventListener("mouseup", handleMouseUp);
-    return () => document.removeEventListener("mouseup", handleMouseUp);
+    const handleEnd = () => handleBoxSelectionEnd();
+    document.addEventListener("mouseup", handleEnd);
+    document.addEventListener("touchend", handleEnd);
+    return () => {
+      document.removeEventListener("mouseup", handleEnd);
+      document.removeEventListener("touchend", handleEnd);
+    };
   }, [isBoxSelecting, handleBoxSelectionEnd]);
 
   const handleDropMedia = useCallback(
@@ -728,7 +738,7 @@ export const Timeline: React.FC = () => {
       disabled={disabled}
       data-tip={title}
       title={title}
-      className={`w-[30px] h-[30px] grid place-items-center rounded-md transition-colors relative ${
+      className={`touch-target w-[30px] h-[30px] grid place-items-center rounded-md transition-colors relative ${
         active
           ? "bg-accent-soft text-accent"
           : disabled
@@ -779,7 +789,7 @@ export const Timeline: React.FC = () => {
             <button
               data-tip="Add track"
               title="Add track"
-              className="w-[30px] h-[30px] grid place-items-center rounded-md text-fg-2 hover:bg-hover hover:text-fg transition-colors relative"
+              className="touch-target w-[30px] h-[30px] grid place-items-center rounded-md text-fg-2 hover:bg-hover hover:text-fg transition-colors relative"
             >
               <Plus size={14} />
               <ChevronDownIcon size={8} className="absolute bottom-0.5 right-0.5 text-fg-3" />
@@ -815,7 +825,7 @@ export const Timeline: React.FC = () => {
             <button
               data-tip="Track layers"
               title="Manage track layers"
-              className={`w-[30px] h-[30px] grid place-items-center rounded-md transition-colors ${
+              className={`touch-target w-[30px] h-[30px] grid place-items-center rounded-md transition-colors ${
                 showLayersPanel
                   ? "bg-accent-soft text-accent"
                   : "text-fg-2 hover:bg-hover hover:text-fg"
@@ -1036,6 +1046,8 @@ export const Timeline: React.FC = () => {
             }}
             onMouseDown={handleBoxSelectionStart}
             onMouseMove={handleBoxSelectionMove}
+            onTouchStart={handleBoxSelectionStart}
+            onTouchMove={handleBoxSelectionMove}
             onDragOver={(e) => {
               e.preventDefault();
               e.dataTransfer.dropEffect = "copy";
