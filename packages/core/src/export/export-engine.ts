@@ -356,32 +356,61 @@ export class ExportEngine {
       const output = new Output({ format: outputFormat, target });
 
       const supportedCodecs = outputFormat.getSupportedVideoCodecs();
-      const bitrate = fullSettings.bitrate ? fullSettings.bitrate * 1000 : QUALITY_MEDIUM;
+      const userBitrate = fullSettings.bitrate ? fullSettings.bitrate * 1000 : QUALITY_MEDIUM;
 
-      // Try each codec with actual user settings + hardware acceleration preferences
-      const hwAccelPreferences: Array<"prefer-software" | "no-preference" | undefined> = [
+      // Fallback: try combinations of codec, hwAccel, bitrate, and resolution
+      const hwAccelPreferences: Array<"prefer-software" | undefined> = [
         "prefer-software",
         undefined,
       ];
+
+      // Progressive bitrate steps: full → half → quarter (for numeric bitrates)
+      const bitrateSteps = [
+        userBitrate,
+        ...(typeof userBitrate === "number"
+          ? [Math.max(Math.floor(userBitrate / 2), 500000), Math.max(Math.floor(userBitrate / 4), 100000)]
+          : []),
+      ];
+
+      // Resolution steps: original → 1080p max (if original > 1080p)
+      const resolutionSteps: Array<{ width: number; height: number }> = [
+        { width: fullSettings.width, height: fullSettings.height },
+      ];
+      if (fullSettings.width > 1920 || fullSettings.height > 1080) {
+        const scale = Math.min(1920 / fullSettings.width, 1080 / fullSettings.height);
+        resolutionSteps.push({
+          width: Math.round(fullSettings.width * scale) & ~1, // ensure even
+          height: Math.round(fullSettings.height * scale) & ~1,
+        });
+      }
+
       let videoCodec: (typeof supportedCodecs)[number] | null = null;
       let usedHwAccel: (typeof hwAccelPreferences)[number] = undefined;
+      let usedBitrate = userBitrate;
+      let usedResolution: { width: number; height: number } = resolutionSteps[0];
 
-      for (const hwAccel of hwAccelPreferences) {
-        for (const codec of supportedCodecs) {
-          if (
-            await canEncodeVideo(codec, {
-              width: fullSettings.width,
-              height: fullSettings.height,
-              bitrate,
-              hardwareAcceleration: hwAccel,
-            })
-          ) {
-            videoCodec = codec;
-            usedHwAccel = hwAccel;
-            break;
+      outer:
+      for (const res of resolutionSteps) {
+        for (const hwAccel of hwAccelPreferences) {
+          for (const b of bitrateSteps) {
+            for (const codec of supportedCodecs) {
+              if (
+                await canEncodeVideo(codec, {
+                  width: res.width,
+                  height: res.height,
+                  bitrate: b,
+                  hardwareAcceleration: hwAccel,
+                })
+              ) {
+                videoCodec = codec;
+                usedHwAccel = hwAccel;
+                usedBitrate = b;
+                usedResolution = res;
+                break outer;
+              }
+            }
           }
         }
-        if (videoCodec) break;
       }
 
       if (!videoCodec) {
@@ -392,6 +421,18 @@ export class ExportEngine {
         );
       }
 
+      // Apply resolution downscale if needed
+      if (usedResolution.width !== fullSettings.width || usedResolution.height !== fullSettings.height) {
+        console.warn(
+          `[ExportEngine] Downscaling export from ${fullSettings.width}x${fullSettings.height} to ${usedResolution.width}x${usedResolution.height} for device compatibility`,
+        );
+        fullSettings.width = usedResolution.width;
+        fullSettings.height = usedResolution.height;
+      }
+
+      // Apply bitrate reduction if needed
+      const finalBitrate = usedBitrate;
+
       const audioCodecResult = await this.findSupportedAudioCodec(
         outputFormat,
         fullSettings.audioSettings,
@@ -400,7 +441,7 @@ export class ExportEngine {
 
       const videoSource = new VideoSampleSource({
         codec: videoCodec,
-        bitrate,
+        bitrate: finalBitrate,
         keyFrameInterval:
           fullSettings.keyframeInterval / fullSettings.frameRate,
         hardwareAcceleration: usedHwAccel,

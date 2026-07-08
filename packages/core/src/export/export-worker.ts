@@ -113,36 +113,74 @@ async function initialize(
     output = new Output({ format: outputFormat, target });
 
     const supportedCodecs = outputFormat.getSupportedVideoCodecs();
-    const bitrate = settings.bitrate ? settings.bitrate * 1000 : QUALITY_MEDIUM;
+    const userBitrate = settings.bitrate ? settings.bitrate * 1000 : QUALITY_MEDIUM;
 
-    // Try each codec with actual settings + multiple hardware acceleration preferences
-    const hwAccelPreferences: Array<"prefer-software" | "no-preference" | undefined> = [
+    // Fallback: try combinations of codec, hwAccel, bitrate, and resolution
+    const hwAccelPreferences: Array<"prefer-software" | undefined> = [
       "prefer-software",
       undefined,
     ];
+
+    // Progressive bitrate steps: full → half → quarter (for numeric bitrates)
+    const bitrateSteps = [
+      userBitrate,
+      ...(typeof userBitrate === "number"
+        ? [Math.max(Math.floor(userBitrate / 2), 500000), Math.max(Math.floor(userBitrate / 4), 100000)]
+        : []),
+    ];
+
+    // Resolution steps: original → 1080p max (if original > 1080p)
+    const resolutionSteps: Array<{ width: number; height: number }> = [
+      { width: settings.width, height: settings.height },
+    ];
+    if (settings.width > 1920 || settings.height > 1080) {
+      const scale = Math.min(1920 / settings.width, 1080 / settings.height);
+      resolutionSteps.push({
+        width: Math.round(settings.width * scale) & ~1,
+        height: Math.round(settings.height * scale) & ~1,
+      });
+    }
+
     let videoCodec: (typeof supportedCodecs)[number] | null = null;
     let usedHwAccel: (typeof hwAccelPreferences)[number] = undefined;
+    let usedBitrate = userBitrate;
+    let usedResolution: { width: number; height: number } = resolutionSteps[0];
 
-    for (const hwAccel of hwAccelPreferences) {
-      for (const codec of supportedCodecs) {
-        if (
-          await canEncodeVideo(codec, {
-            width: settings.width,
-            height: settings.height,
-            bitrate,
-            hardwareAcceleration: hwAccel,
-          })
-        ) {
-          videoCodec = codec;
-          usedHwAccel = hwAccel;
-          break;
+    outer:
+    for (const res of resolutionSteps) {
+      for (const hwAccel of hwAccelPreferences) {
+        for (const b of bitrateSteps) {
+          for (const codec of supportedCodecs) {
+            if (
+              await canEncodeVideo(codec, {
+                width: res.width,
+                height: res.height,
+                bitrate: b,
+                hardwareAcceleration: hwAccel,
+              })
+            ) {
+              videoCodec = codec;
+              usedHwAccel = hwAccel;
+              usedBitrate = b;
+              usedResolution = res;
+              break outer;
+            }
+          }
         }
       }
-      if (videoCodec) break;
     }
 
     if (!videoCodec) {
       throw new Error("No supported video codec found");
+    }
+
+    // Apply resolution downscale if needed
+    if (usedResolution.width !== settings.width || usedResolution.height !== settings.height) {
+      console.warn(
+        `[ExportWorker] Downscaling export from ${settings.width}x${settings.height} to ${usedResolution.width}x${usedResolution.height} for device compatibility`,
+      );
+      settings.width = usedResolution.width;
+      settings.height = usedResolution.height;
     }
 
     const supportedAudioCodecs = outputFormat.getSupportedAudioCodecs();
@@ -163,7 +201,7 @@ async function initialize(
 
     videoSource = new VideoSampleSource({
       codec: videoCodec,
-      bitrate,
+      bitrate: usedBitrate,
       keyFrameInterval: settings.keyframeInterval / settings.frameRate,
       hardwareAcceleration: usedHwAccel,
     });
