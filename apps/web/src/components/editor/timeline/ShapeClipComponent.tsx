@@ -3,7 +3,7 @@ import { Shapes, FileCode, Smile } from "lucide-react";
 import type { ShapeClip, SVGClip, StickerClip } from "@openreel/core";
 import { ContextMenu, ContextMenuTrigger } from "@openreel/ui";
 import { GraphicsClipContextMenu } from "./GraphicsClipContextMenu";
-import { calculateSnap } from "./utils";
+import { calculateSnap, getClientXY } from "./utils";
 import { useProjectStore } from "../../../stores/project-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
 import { useUIStore } from "../../../stores/ui-store";
@@ -59,6 +59,19 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
     setIsDragging(true);
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (isTrimming) return;
+    e.stopPropagation();
+
+    const rect = clipRef.current?.getBoundingClientRect();
+    if (!rect) return;
+
+    const touch = e.touches[0];
+    const offsetX = touch.clientX - rect.left;
+    setDragOffset(offsetX);
+    setIsDragging(true);
+  };
+
   const handleClick = (e: React.MouseEvent) => {
     if (e.button !== 0) return;
     if (isTrimming || isDragging) return;
@@ -80,15 +93,30 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
     document.body.style.userSelect = "none";
   };
 
+  const handleTrimTouchStart = (e: React.TouchEvent, edge: "left" | "right") => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsTrimming(edge);
+    const touch = e.touches[0];
+    trimStartRef.current = {
+      mouseX: touch.clientX,
+      startTime: shapeClip.startTime,
+      duration: shapeClip.duration,
+    };
+    document.body.style.cursor = "ew-resize";
+    document.body.style.userSelect = "none";
+  };
+
   useEffect(() => {
     if (!isDragging) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handleDragMove = (e: MouseEvent | TouchEvent) => {
       const timelineElement = clipRef.current?.parentElement;
       if (!timelineElement) return;
 
+      const { clientX } = getClientXY(e);
       const rect = timelineElement.getBoundingClientRect();
-      const x = e.clientX - rect.left - dragOffset;
+      const x = clientX - rect.left - dragOffset;
       const rawTime = Math.max(0, x / pixelsPerSecond);
       const allTracks = useProjectStore.getState().project.timeline.tracks;
       const dragSnapSettings = { ...snapSettings, snapToPlayhead: false };
@@ -104,24 +132,29 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
       onMoveClip(shapeClip.id, snapResult.time);
     };
 
-    const handleMouseUp = () => {
+    const handleDragEnd = () => {
       setIsDragging(false);
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("mousemove", handleDragMove);
+    window.addEventListener("mouseup", handleDragEnd);
+    window.addEventListener("touchmove", handleDragMove, { passive: false });
+    window.addEventListener("touchend", handleDragEnd);
 
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("mousemove", handleDragMove);
+      window.removeEventListener("mouseup", handleDragEnd);
+      window.removeEventListener("touchmove", handleDragMove);
+      window.removeEventListener("touchend", handleDragEnd);
     };
   }, [isDragging, dragOffset, pixelsPerSecond, shapeClip.id, shapeClip.duration, onMoveClip, snapSettings, playheadPosition]);
 
   useEffect(() => {
     if (!isTrimming) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - trimStartRef.current.mouseX;
+    const handleTrimMove = (e: MouseEvent | TouchEvent) => {
+      const { clientX } = getClientXY(e);
+      const deltaX = clientX - trimStartRef.current.mouseX;
       const deltaTime = deltaX / pixelsPerSecond;
 
       if (isTrimming === "left") {
@@ -144,18 +177,22 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
       }
     };
 
-    const handleMouseUp = () => {
+    const handleTrimEnd = () => {
       setIsTrimming(null);
       document.body.style.cursor = "";
       document.body.style.userSelect = "";
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("mousemove", handleTrimMove);
+    window.addEventListener("mouseup", handleTrimEnd);
+    window.addEventListener("touchmove", handleTrimMove, { passive: false });
+    window.addEventListener("touchend", handleTrimEnd);
 
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("mousemove", handleTrimMove);
+      window.removeEventListener("mouseup", handleTrimEnd);
+      window.removeEventListener("touchmove", handleTrimMove);
+      window.removeEventListener("touchend", handleTrimEnd);
     };
   }, [isTrimming, shapeClip.id, pixelsPerSecond, onTrim]);
 
@@ -183,6 +220,7 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
           ref={clipRef}
           onClick={handleClick}
           onMouseDown={handleMouseDown}
+          onTouchStart={handleTouchStart}
           className={`absolute top-1 bottom-1 rounded-lg overflow-hidden cursor-grab group ${
             isDragging ? "cursor-grabbing opacity-75" : ""
           } ${
@@ -203,6 +241,7 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
             }`}
             style={{ borderRadius: "6px 0 0 6px" }}
             onMouseDown={(e) => handleTrimStart(e, "left")}
+            onTouchStart={(e) => handleTrimTouchStart(e, "left")}
           >
             {isSelected && <div className="w-0.5 h-3 bg-green-900/60 rounded-full" />}
           </div>
@@ -212,6 +251,7 @@ export const ShapeClipComponent: React.FC<ShapeClipComponentProps> = ({
             }`}
             style={{ borderRadius: "0 6px 6px 0" }}
             onMouseDown={(e) => handleTrimStart(e, "right")}
+            onTouchStart={(e) => handleTrimTouchStart(e, "right")}
           >
             {isSelected && <div className="w-0.5 h-3 bg-green-900/60 rounded-full" />}
           </div>

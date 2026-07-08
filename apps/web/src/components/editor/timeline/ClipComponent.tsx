@@ -4,7 +4,7 @@ import type { Clip, Track, TransitionType } from "@openreel/core";
 import { useProjectStore } from "../../../stores/project-store";
 import { useUIStore } from "../../../stores/ui-store";
 import { useTimelineStore } from "../../../stores/timeline-store";
-import { calculateSnap, generateWaveformPath, getClipStyle } from "./utils";
+import { calculateSnap, generateWaveformPath, getClipStyle, getClientXY } from "./utils";
 import { ClipContextMenu } from "./ClipContextMenu";
 import { ContextMenu, ContextMenuTrigger } from "@openreel/ui";
 import { toast } from "../../../stores/notification-store";
@@ -360,12 +360,69 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
       document.body.style.cursor = "ew-resize";
     };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (track.locked || isTrimming) return;
+    e.stopPropagation();
+
+    const rect = clipRef.current?.parentElement?.getBoundingClientRect();
+    const clipRect = clipRef.current?.getBoundingClientRect();
+    if (!rect || !clipRect) return;
+
+    const touch = e.touches[0];
+    const clickX = touch.clientX - rect.left;
+    const clipStartX = clip.startTime * pixelsPerSecond;
+    setDragOffset(clickX - clipStartX);
+
+    dragStartRef.current = {
+      mouseY: touch.clientY,
+      clipY: clipRect.top - rect.top,
+      scrollTop: timelineRef.current?.scrollTop || 0,
+    };
+    mousePositionRef.current = { x: touch.clientX, y: touch.clientY };
+    dragPendingRef.current = { active: true, startX: touch.clientX, startY: touch.clientY };
+    setDragYOffset(0);
+    setIsInvalidDrop(false);
+    setIsPendingDrag(true);
+
+    const selectedIds = useUIStore.getState().getSelectedClipIds();
+    if (selectedIds.length > 1 && selectedIds.includes(clip.id)) {
+      const snapshot: Array<{ clipId: string; startTime: number; trackId: string }> = [];
+      for (const t of allTracks) {
+        for (const c of t.clips) {
+          if (c.id === clip.id) continue;
+          if (!selectedIds.includes(c.id)) continue;
+          if (t.locked) continue;
+          snapshot.push({ clipId: c.id, startTime: c.startTime, trackId: t.id });
+        }
+      }
+      multiDragSnapshotRef.current = snapshot;
+    } else {
+      multiDragSnapshotRef.current = [];
+    }
+  };
+
+  const handleTrimTouchStart =
+    (edge: "left" | "right") => (e: React.TouchEvent) => {
+      if (track.locked || !onTrimClip) return;
+      e.stopPropagation();
+      setIsTrimming(true);
+      setTrimEdge(edge);
+      const touch = e.touches[0];
+      trimStartRef.current = {
+        mouseX: touch.clientX,
+        startTime: clip.startTime,
+        duration: clip.duration,
+      };
+      document.body.style.cursor = "ew-resize";
+    };
+
   useEffect(() => {
     if (!isPendingDrag) return;
 
-    const handlePendingMouseMove = (e: MouseEvent) => {
-      const dx = e.clientX - dragPendingRef.current.startX;
-      const dy = e.clientY - dragPendingRef.current.startY;
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      const { clientX, clientY } = getClientXY(e);
+      const dx = clientX - dragPendingRef.current.startX;
+      const dy = clientY - dragPendingRef.current.startY;
       const distance = Math.sqrt(dx * dx + dy * dy);
 
       if (distance >= DRAG_THRESHOLD) {
@@ -381,12 +438,22 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
       onSelect(clip.id, e.shiftKey || e.metaKey);
     };
 
-    window.addEventListener("mousemove", handlePendingMouseMove);
+    const handlePendingTouchEnd = () => {
+      dragPendingRef.current.active = false;
+      setIsPendingDrag(false);
+      onSelect(clip.id, false);
+    };
+
+    window.addEventListener("mousemove", handleMove);
     window.addEventListener("mouseup", handlePendingMouseUp);
+    window.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handlePendingTouchEnd);
 
     return () => {
-      window.removeEventListener("mousemove", handlePendingMouseMove);
+      window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mouseup", handlePendingMouseUp);
+      window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handlePendingTouchEnd);
     };
   }, [isPendingDrag, clip.id, onSelect]);
 
@@ -437,15 +504,16 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
       commit?.();
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
-      mousePositionRef.current.x = e.clientX;
-      mousePositionRef.current.y = e.clientY;
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      const { clientX, clientY } = getClientXY(e);
+      mousePositionRef.current.x = clientX;
+      mousePositionRef.current.y = clientY;
 
       const rect = clipRef.current?.parentElement?.getBoundingClientRect();
       const timelineRect = timelineRef.current?.getBoundingClientRect();
       if (!rect || !timelineRect) return;
 
-      const x = e.clientX - rect.left - dragOffset;
+      const x = clientX - rect.left - dragOffset;
       const rawTime = Math.max(0, x / pixelsPerSecond);
 
       const dragSnapSettings = { ...snapSettings, snapToPlayhead: false };
@@ -460,11 +528,11 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
       );
       const currentScrollTop = timelineRef.current?.scrollTop || 0;
       const scrollDelta = currentScrollTop - dragStartRef.current.scrollTop;
-      const yDelta = (e.clientY - dragStartRef.current.mouseY) + scrollDelta;
+      const yDelta = (clientY - dragStartRef.current.mouseY) + scrollDelta;
       setDragYOffset(yDelta);
 
       const scrollTop = timelineRef.current?.scrollTop || 0;
-      const mouseY = e.clientY - timelineRect.top + scrollTop;
+      const mouseY = clientY - timelineRect.top + scrollTop;
       let targetTrackId: string | undefined;
       let hoveredTrackType: string | undefined;
       let cumulativeY = 0;
@@ -551,8 +619,10 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
       closeGroup();
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mousemove", handleMove);
     window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("touchmove", handleMove, { passive: false });
+    window.addEventListener("touchend", handleMouseUp);
 
     return () => {
       if (animationFrameId !== null) {
@@ -562,8 +632,10 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
         cancelAnimationFrame(moveCommitRafRef.current);
         moveCommitRafRef.current = null;
       }
-      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mousemove", handleMove);
       window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("touchmove", handleMove);
+      window.removeEventListener("touchend", handleMouseUp);
       closeGroup();
     };
   }, [
@@ -585,8 +657,9 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
   useEffect(() => {
     if (!isTrimming || !trimEdge || !onTrimClip) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaX = e.clientX - trimStartRef.current.mouseX;
+    const handleTrimMove = (e: MouseEvent | TouchEvent) => {
+      const { clientX } = getClientXY(e);
+      const deltaX = clientX - trimStartRef.current.mouseX;
       const deltaTime = deltaX / pixelsPerSecond;
 
       if (trimEdge === "left") {
@@ -609,18 +682,22 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
       }
     };
 
-    const handleMouseUp = () => {
+    const handleTrimEnd = () => {
       setIsTrimming(false);
       setTrimEdge(null);
       document.body.style.cursor = "";
     };
 
-    window.addEventListener("mousemove", handleMouseMove);
-    window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("mousemove", handleTrimMove);
+    window.addEventListener("mouseup", handleTrimEnd);
+    window.addEventListener("touchmove", handleTrimMove, { passive: false });
+    window.addEventListener("touchend", handleTrimEnd);
 
     return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("mousemove", handleTrimMove);
+      window.removeEventListener("mouseup", handleTrimEnd);
+      window.removeEventListener("touchmove", handleTrimMove);
+      window.removeEventListener("touchend", handleTrimEnd);
     };
   }, [isTrimming, trimEdge, clip.id, pixelsPerSecond, onTrimClip]);
 
@@ -637,6 +714,7 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
           ref={clipRef}
           onClick={handleClick}
           onMouseDown={handleMouseDown}
+          onTouchStart={handleTouchStart}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
@@ -828,6 +906,7 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
         <>
           <div
             onMouseDown={handleTrimMouseDown("left")}
+            onTouchStart={handleTrimTouchStart("left")}
             className={`absolute left-0 top-0 bottom-0 w-2 cursor-ew-resize z-20 flex items-center justify-center transition-opacity ${
               isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             } ${isSelected ? "bg-primary" : isAudio ? "hover:bg-blue-400/50" : isVideo ? "hover:bg-green-400/50" : "hover:bg-purple-400/50"}`}
@@ -840,6 +919,7 @@ export const ClipComponent: React.FC<ClipComponentProps> = ({
           </div>
           <div
             onMouseDown={handleTrimMouseDown("right")}
+            onTouchStart={handleTrimTouchStart("right")}
             className={`absolute right-0 top-0 bottom-0 w-2 cursor-ew-resize z-20 flex items-center justify-center transition-opacity ${
               isSelected ? "opacity-100" : "opacity-0 group-hover:opacity-100"
             } ${isSelected ? "bg-primary" : isAudio ? "hover:bg-blue-400/50" : isVideo ? "hover:bg-green-400/50" : "hover:bg-purple-400/50"}`}

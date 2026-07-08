@@ -205,6 +205,15 @@ export const getTrackInfo = (track: Track, index: number): TrackInfo => {
   }
 };
 
+/** Unified mouse/touch client position helper */
+export const getClientXY = (e: MouseEvent | TouchEvent): { clientX: number; clientY: number } => {
+  if ("touches" in e) {
+    const touch = (e as TouchEvent).touches[0] ?? (e as TouchEvent).changedTouches[0];
+    return { clientX: touch.clientX, clientY: touch.clientY };
+  }
+  return { clientX: (e as MouseEvent).clientX, clientY: (e as MouseEvent).clientY };
+};
+
 export const getClipStyle = (trackType: string): ClipStyle => {
   // Clip palette matches the v2 mockup: video=cyan, audio=emerald,
   // image=purple/music, text=amber.

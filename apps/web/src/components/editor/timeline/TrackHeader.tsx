@@ -29,13 +29,45 @@ export const TrackHeader: React.FC<TrackHeaderProps> = ({
   onDrop,
   keyframeCount = 0,
 }) => {
-  const { lockTrack, hideTrack, muteTrack, removeTrack, renameTrack, consolidateTrack } = useProjectStore();
+  const { lockTrack, hideTrack, muteTrack, removeTrack, renameTrack, consolidateTrack, reorderTrack } = useProjectStore();
   const { isTrackExpanded, toggleTrackExpanded, getTrackHeight } = useTimelineStore();
   const isExpanded = isTrackExpanded(track.id);
 
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameValue, setRenameValue] = useState(track.name);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // Touch track reorder
+  const touchDragRef = useRef<{ startY: number; deltaY: number }>({ startY: 0, deltaY: 0 });
+  const [touchMoveUp, setTouchMoveUp] = useState(false);
+  const [touchMoveDown, setTouchMoveDown] = useState(false);
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (track.locked || isRenaming) return;
+    touchDragRef.current = { startY: e.touches[0].clientY, deltaY: 0 };
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (track.locked || isRenaming) return;
+    const deltaY = e.touches[0].clientY - touchDragRef.current.startY;
+    touchDragRef.current.deltaY = deltaY;
+    setTouchMoveUp(deltaY < -20);
+    setTouchMoveDown(deltaY > 20);
+  };
+
+  const handleTouchEnd = () => {
+    const { deltaY } = touchDragRef.current;
+    touchDragRef.current = { startY: 0, deltaY: 0 };
+    setTouchMoveUp(false);
+    setTouchMoveDown(false);
+
+    const tracks = useProjectStore.getState().project.timeline.tracks;
+    if (deltaY < -30 && index > 0) {
+      reorderTrack(track.id, index - 1);
+    } else if (deltaY > 30 && index < tracks.length - 1) {
+      reorderTrack(track.id, index + 1);
+    }
+  };
 
   const trackInfo = getTrackInfo(track, index);
   const TrackIcon = trackInfo.icon;
@@ -95,11 +127,18 @@ export const TrackHeader: React.FC<TrackHeaderProps> = ({
           onDragStart={(e) => onDragStart(e, track.id)}
           onDragOver={onDragOver}
           onDrop={(e) => onDrop(e, track.id)}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
           style={{ height: getTrackHeight(track.id) }}
           className={`border-b border-border flex flex-col justify-between py-1.5 px-2.5 relative group transition-colors cursor-grab active:cursor-grabbing ${
             track.hidden ? "opacity-60" : ""
           } ${
             track.locked ? "bg-bg-2/50" : "bg-bg-1"
+          } ${
+            touchMoveUp ? "border-t-2 border-t-primary" : ""
+          } ${
+            touchMoveDown ? "border-b-2 border-b-primary" : ""
           }`}
         >
           <div className="flex items-center gap-2">

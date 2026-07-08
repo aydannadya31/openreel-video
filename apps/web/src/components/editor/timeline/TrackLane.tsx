@@ -10,7 +10,7 @@ import { ClipComponent } from "./ClipComponent";
 import { TextClipComponent } from "./TextClipComponent";
 import { ShapeClipComponent } from "./ShapeClipComponent";
 import { KeyframeTrack } from "./KeyframeTrack";
-import { calculateSnap } from "./utils";
+import { calculateSnap, getClientXY } from "./utils";
 import { useTimelineStore } from "../../../stores/timeline-store";
 import { useUIStore } from "../../../stores/ui-store";
 import { useProjectStore } from "../../../stores/project-store";
@@ -200,11 +200,25 @@ export const TrackLane: React.FC<TrackLaneProps> = ({
     [trackHeight],
   );
 
+  const handleResizeTouchStart = useCallback(
+    (e: React.TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsResizing(true);
+      resizeStartY.current = e.touches[0].clientY;
+      resizeStartHeight.current = trackHeight;
+      document.body.style.cursor = "row-resize";
+      document.body.style.userSelect = "none";
+    },
+    [trackHeight],
+  );
+
   useEffect(() => {
     if (!isResizing) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const deltaY = e.clientY - resizeStartY.current;
+    const handleMouseMove = (e: MouseEvent | TouchEvent) => {
+      const { clientY } = getClientXY(e);
+      const deltaY = clientY - resizeStartY.current;
       const newHeight = resizeStartHeight.current + deltaY;
       onResizeTrack(track.id, newHeight);
     };
@@ -217,10 +231,14 @@ export const TrackLane: React.FC<TrackLaneProps> = ({
 
     document.addEventListener("mousemove", handleMouseMove);
     document.addEventListener("mouseup", handleMouseUp);
+    document.addEventListener("touchmove", handleMouseMove, { passive: false });
+    document.addEventListener("touchend", handleMouseUp);
 
     return () => {
       document.removeEventListener("mousemove", handleMouseMove);
       document.removeEventListener("mouseup", handleMouseUp);
+      document.removeEventListener("touchmove", handleMouseMove);
+      document.removeEventListener("touchend", handleMouseUp);
     };
   }, [isResizing, track.id, onResizeTrack]);
 
@@ -292,6 +310,7 @@ export const TrackLane: React.FC<TrackLaneProps> = ({
           isResizing ? "bg-primary" : ""
         }`}
         onMouseDown={handleResizeStart}
+        onTouchStart={handleResizeTouchStart}
       />
       {isExpanded && clipsWithKeyframes.length > 0 && (
         <div className="absolute left-0 right-0" style={{ top: trackHeight }}>

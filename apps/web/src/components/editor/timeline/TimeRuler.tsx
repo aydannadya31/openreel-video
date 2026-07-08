@@ -5,7 +5,7 @@ import React, {
   useState,
   useMemo,
 } from "react";
-import { formatTimecode } from "./utils";
+import { formatTimecode, getClientXY } from "./utils";
 import {
   getBeatSyncBridge,
   type BeatSyncState,
@@ -100,11 +100,12 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
   scrollXRef.current = scrollX;
 
   const getTimeFromEvent = useCallback(
-    (e: MouseEvent | React.MouseEvent) => {
+    (e: MouseEvent | TouchEvent | React.MouseEvent) => {
       const grandparent = rulerRef.current?.parentElement?.parentElement;
       if (!grandparent) return 0;
       const rect = grandparent.getBoundingClientRect();
-      const x = e.clientX - rect.left + scrollXRef.current;
+      const { clientX } = getClientXY(e as MouseEvent | TouchEvent);
+      const x = clientX - rect.left + scrollXRef.current;
       return Math.max(0, x / safePixelsPerSecond);
     },
     [safePixelsPerSecond],
@@ -117,6 +118,18 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
       setIsDragging(true);
       onScrubStart?.();
       const time = getTimeFromEvent(e);
+      onSeek(time);
+    },
+    [getTimeFromEvent, onSeek, onScrubStart],
+  );
+
+  const handleTouchStart = useCallback(
+    (e: React.TouchEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragging(true);
+      onScrubStart?.();
+      const time = getTimeFromEvent(e.nativeEvent);
       onSeek(time);
     },
     [getTimeFromEvent, onSeek, onScrubStart],
@@ -157,7 +170,7 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
       return snapped;
     };
 
-    const handleMouseMove = (e: MouseEvent) => {
+    const handleMouseMove = (e: MouseEvent | TouchEvent) => {
       e.preventDefault();
       const rawTime = getTimeFromEvent(e);
       const now = performance.now();
@@ -182,7 +195,7 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
       }
     };
 
-    const handleMouseUp = (e: MouseEvent) => {
+    const handleMouseUp = (e: MouseEvent | TouchEvent) => {
       e.preventDefault();
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (latestTime !== null) onSeek(latestTime);
@@ -192,11 +205,15 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
 
     window.addEventListener("mousemove", handleMouseMove);
     window.addEventListener("mouseup", handleMouseUp);
+    window.addEventListener("touchmove", handleMouseMove, { passive: false });
+    window.addEventListener("touchend", handleMouseUp);
 
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
       window.removeEventListener("mousemove", handleMouseMove);
       window.removeEventListener("mouseup", handleMouseUp);
+      window.removeEventListener("touchmove", handleMouseMove);
+      window.removeEventListener("touchend", handleMouseUp);
     };
   }, [isDragging, getTimeFromEvent, onSeek, onScrubEnd, safePixelsPerSecond]);
 
@@ -207,6 +224,7 @@ export const TimeRuler: React.FC<TimeRulerProps> = ({
         isDragging ? "cursor-grabbing" : "cursor-pointer"
       }`}
       onMouseDown={handleMouseDown}
+      onTouchStart={handleTouchStart}
       style={{ cursor: isDragging ? "grabbing" : "pointer" }}
     >
       {ticks.map((tick) => (
