@@ -71,8 +71,8 @@ async function initialize(
       MovOutputFormat,
       VideoSampleSource,
       AudioSampleSource,
-      getFirstEncodableVideoCodec,
       getFirstEncodableAudioCodec,
+      canEncodeVideo,
       QUALITY_MEDIUM,
     } = mediabunny;
 
@@ -112,10 +112,34 @@ async function initialize(
 
     output = new Output({ format: outputFormat, target });
 
-    const videoCodec = await getFirstEncodableVideoCodec(
-      outputFormat.getSupportedVideoCodecs(),
-      { width: settings.width, height: settings.height },
-    );
+    const supportedCodecs = outputFormat.getSupportedVideoCodecs();
+    const bitrate = settings.bitrate ? settings.bitrate * 1000 : QUALITY_MEDIUM;
+
+    // Try each codec with actual settings + multiple hardware acceleration preferences
+    const hwAccelPreferences: Array<"prefer-software" | "no-preference" | undefined> = [
+      "prefer-software",
+      undefined,
+    ];
+    let videoCodec: (typeof supportedCodecs)[number] | null = null;
+    let usedHwAccel: (typeof hwAccelPreferences)[number] = undefined;
+
+    for (const hwAccel of hwAccelPreferences) {
+      for (const codec of supportedCodecs) {
+        if (
+          await canEncodeVideo(codec, {
+            width: settings.width,
+            height: settings.height,
+            bitrate,
+            hardwareAcceleration: hwAccel,
+          })
+        ) {
+          videoCodec = codec;
+          usedHwAccel = hwAccel;
+          break;
+        }
+      }
+      if (videoCodec) break;
+    }
 
     if (!videoCodec) {
       throw new Error("No supported video codec found");
@@ -139,9 +163,9 @@ async function initialize(
 
     videoSource = new VideoSampleSource({
       codec: videoCodec,
-      bitrate: settings.bitrate ? settings.bitrate * 1000 : QUALITY_MEDIUM,
+      bitrate,
       keyFrameInterval: settings.keyframeInterval / settings.frameRate,
-      hardwareAcceleration: "prefer-hardware",
+      hardwareAcceleration: usedHwAccel,
     });
 
     audioSource = new AudioSampleSource({

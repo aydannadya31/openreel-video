@@ -317,9 +317,9 @@ export class ExportEngine {
         VideoSampleSource,
         AudioBufferSource,
         VideoSample,
-        getFirstEncodableVideoCodec,
         getFirstEncodableAudioCodec,
         QUALITY_MEDIUM,
+        canEncodeVideo,
       } = this.mediabunny!;
 
       const diskWriter = writableStream;
@@ -355,10 +355,34 @@ export class ExportEngine {
       });
       const output = new Output({ format: outputFormat, target });
 
-      const videoCodec = await getFirstEncodableVideoCodec(
-        outputFormat.getSupportedVideoCodecs(),
-        { width: fullSettings.width, height: fullSettings.height },
-      );
+      const supportedCodecs = outputFormat.getSupportedVideoCodecs();
+      const bitrate = fullSettings.bitrate ? fullSettings.bitrate * 1000 : QUALITY_MEDIUM;
+
+      // Try each codec with actual user settings + hardware acceleration preferences
+      const hwAccelPreferences: Array<"prefer-software" | "no-preference" | undefined> = [
+        "prefer-software",
+        undefined,
+      ];
+      let videoCodec: (typeof supportedCodecs)[number] | null = null;
+      let usedHwAccel: (typeof hwAccelPreferences)[number] = undefined;
+
+      for (const hwAccel of hwAccelPreferences) {
+        for (const codec of supportedCodecs) {
+          if (
+            await canEncodeVideo(codec, {
+              width: fullSettings.width,
+              height: fullSettings.height,
+              bitrate,
+              hardwareAcceleration: hwAccel,
+            })
+          ) {
+            videoCodec = codec;
+            usedHwAccel = hwAccel;
+            break;
+          }
+        }
+        if (videoCodec) break;
+      }
 
       if (!videoCodec) {
         throw this.createError(
@@ -376,10 +400,10 @@ export class ExportEngine {
 
       const videoSource = new VideoSampleSource({
         codec: videoCodec,
-        bitrate: fullSettings.bitrate ? fullSettings.bitrate * 1000 : QUALITY_MEDIUM,
+        bitrate,
         keyFrameInterval:
           fullSettings.keyframeInterval / fullSettings.frameRate,
-        hardwareAcceleration: "prefer-software",
+        hardwareAcceleration: usedHwAccel,
       });
       const audioSource = new AudioBufferSource({
         codec: audioCodecResult.codec as "aac" | "opus" | "mp3",
