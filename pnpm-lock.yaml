@@ -17,6 +17,10 @@ importers:
       mediabunny:
         specifier: ^1.25.3
         version: 1.25.3
+    devDependencies:
+      wrangler:
+        specifier: ^3.114.17
+        version: 3.114.17(@cloudflare/workers-types@4.20260117.0)
 
   apps/image:
     dependencies:
