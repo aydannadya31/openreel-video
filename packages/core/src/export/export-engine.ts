@@ -243,6 +243,19 @@ export class ExportEngine {
       fullSettings.quality = 95;
     }
 
+    // Preserve the project's original aspect ratio
+    const projectAspect = project.settings.width / project.settings.height;
+    const exportAspect = fullSettings.width / fullSettings.height;
+    if (Math.abs(projectAspect - exportAspect) > 0.01) {
+      if (exportAspect > projectAspect) {
+        // Export preset is wider than project → constrain by height
+        fullSettings.width = Math.round(fullSettings.height * projectAspect / 2) * 2;
+      } else {
+        // Export preset is taller than project → constrain by width
+        fullSettings.height = Math.round(fullSettings.width / projectAspect / 2) * 2;
+      }
+    }
+
     const { timeline } = project;
     const timelineDuration = this.calculateTimelineDuration(timeline);
 
